@@ -245,6 +245,22 @@ class TestTierValidationDelegation(CommonTierValidation):
         self.assertTrue(user_to_activate.on_holiday)
         self.assertFalse(user_to_deactivate.on_holiday)
 
+    def test_13_self_service_without_admin_rights(self):
+        """Test that a plain internal user can set their own delegation only."""
+        user = self.user_replacer_b
+        self.assertFalse(user.has_group("base.group_erp_manager"))
+        user.with_user(user).write(
+            {
+                "on_holiday": True,
+                "holiday_start_date": date.today(),
+                "holiday_end_date": date.today() + timedelta(days=7),
+                "validation_replacer_id": self.user_replacer_c.id,
+            }
+        )
+        self.assertEqual(user.validation_replacer_id, self.user_replacer_c)
+        with self.assertRaises(AccessError):
+            self.user_replacer_c.with_user(user).write({"on_holiday": True})
+
     def test_14_circular_delegation_constraint(self):
         """Test that a circular delegation (A->B->A) is prevented."""
         self.user_delegator.write(
